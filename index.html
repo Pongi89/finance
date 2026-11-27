@@ -8427,20 +8427,24 @@ function renderDivSummaryCards(payouts) {
   document.getElementById('div-total-month').textContent = fmt(totalYear / 12);
 }
 
-// 2. Доходность/Размер выплат (Фиолетовый бар с линиями)
-// 2. Доходность/Размер выплат (Фиолетовый бар с процентами)
+// 2. Доходность/Размер выплат (Текущая дивидендная доходность на вложенный капитал)
 function renderDivYieldChart(payouts) {
   const ctx = document.getElementById('chart-div-yield').getContext('2d');
   if (_divCharts.yield) _divCharts.yield.destroy();
   
-  // Получаем портфель для расчёта вложенного капитала
   const portfolio = S.invPortfolio || {};
   const positions = portfolio.positions || [];
   
-  // Считаем доходность (Yield on Cost) для каждого тикера
+  // Дата 12 месяцев назад
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+  const oneYearAgoStr = oneYearAgo.toISOString().substring(0, 10);
+
   const yieldData = {};
   
+  // Считаем выплаты ТОЛЬКО за последние 12 месяцев
   payouts.forEach(p => {
+    if (p.date < oneYearAgoStr) return; // Отсекаем старые выплаты
     const t = String(p.ticker || '').replace(/@$/, '').toUpperCase() || '—';
     if (!yieldData[t]) yieldData[t] = { totalPayout: 0, invested: 0 };
     yieldData[t].totalPayout += (p.amount_rub || p.amount || 0);
@@ -8454,19 +8458,18 @@ function renderDivYieldChart(payouts) {
     }
   });
 
-  // Формируем массив и сортируем по доходности
+  // Формируем массив, считаем % и сортируем
   const sorted = Object.keys(yieldData).map(t => ({
     ticker: t,
     yieldPct: yieldData[t].invested > 0 ? (yieldData[t].totalPayout / yieldData[t].invested * 100) : 0
-  })).filter(x => x.yieldPct > 0) // отсекаем нулевые
+  })).filter(x => x.yieldPct > 0) // Показываем только тех, кто платил в этом году
     .sort((a, b) => b.yieldPct - a.yieldPct)
-    .slice(0, 7); // топ-7 как на скрине
+    .slice(0, 7); 
 
   const labels = sorted.map(x => x.ticker);
   const values = sorted.map(x => x.yieldPct);
   
-  // Линия-маркер сверху (визуальный эффект как в Snowball)
-  // Рисуем её чуть выше столбца (на 2% выше), чтобы было похоже на скрин
+  // Линия-маркер сверху (визуальный эффект)
   const lineData = values.map(v => v + 2); 
 
   _divCharts.yield = new Chart(ctx, {
@@ -8477,20 +8480,20 @@ function renderDivYieldChart(payouts) {
         {
           label: 'Доходность',
           data: values,
-          backgroundColor: '#8b5cf6', // фиолетовый
+          backgroundColor: '#8b5cf6',
           borderRadius: 4,
           barPercentage: 0.7,
-          order: 2 // столбцы рисуются поверх линий
+          order: 2
         },
         {
           type: 'line',
           label: 'Маркер',
           data: lineData,
-          borderColor: '#38bdf8', // голубая линия
+          borderColor: '#38bdf8',
           borderWidth: 2,
           pointRadius: 0,
           fill: false,
-          order: 1 // линия под столбцами (но видна сверху, т.к. выше значения)
+          order: 1
         }
       ]
     },
@@ -8501,35 +8504,23 @@ function renderDivYieldChart(payouts) {
         legend: { display: false },
         tooltip: {
           callbacks: {
-            label: (c) => {
-              if (c.dataset.label === 'Доходность') {
-                return `Доходность: ${c.raw.toFixed(2)}%`;
-              }
-              return null; // скрываем тултип для маркера
-            }
+            label: (c) => c.dataset.label === 'Доходность' ? `Доходность: ${c.raw.toFixed(2)}%` : null
           }
         }
       },
       scales: {
-        x: { 
-          grid: { display: false }, 
-          ticks: { color: '#8892a4' } 
-        },
+        x: { grid: { display: false }, ticks: { color: '#8892a4' } },
         y: { 
           beginAtZero: true,
           grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
-          ticks: { 
-            color: '#8892a4', 
-            callback: v => v + '%' // подписываем ось в процентах
-          }
+          ticks: { color: '#8892a4', callback: v => v + '%' }
         }
       }
     }
   });
 }
 
-// 3. Среднегодовой рост (CAGR)
-// 3. Среднегодовой рост (CAGR дивидендных выплат)
+// 3. Среднегодовой рост (Ограниченный CAGR)
 function renderDivCAGRChart() {
   const ctx = document.getElementById('chart-div-cagr').getContext('2d');
   if (_divCharts.cagr) _divCharts.cagr.destroy();
@@ -8537,9 +8528,7 @@ function renderDivCAGRChart() {
   const payouts = (S.invOperations || []).filter(o => ['dividend', 'coupon', 'staking'].includes(o.type));
   const currentYear = new Date().getFullYear();
   
-  // Группируем выплаты по тикеру и годам
-  const history = {}; // { ticker: { year: amount } }
-  
+  const history = {};
   payouts.forEach(p => {
     const t = String(p.ticker || '').replace(/@$/, '').toUpperCase();
     const y = parseInt(p.date.substring(0, 4));
@@ -8557,34 +8546,31 @@ function renderDivCAGRChart() {
     const yearsData = history[ticker];
     const years = Object.keys(yearsData).map(Number).sort((a, b) => a - b);
     
-    if (years.length === 0) return;
+    if (years.length < 2) return; // Нужно минимум 2 года для роста
     
-    // Если в текущем году не платили, но платили в прошлом — это падение на 100% (или исключаем)
-    // Для Snowball-стиля берем последние 3-5 лет.
     const firstYear = years[0];
-    const lastYear = years[years.length - 1];
-    
-    // Проверяем, платили ли в этом году (или в прошлом, если год еще не закончился)
+    // Если в текущем году не платили, берем прошлый
     const checkYear = yearsData[currentYear] ? currentYear : currentYear - 1;
-    if (!yearsData[checkYear]) return; // Если в последний год не платили — не показываем
+    if (!yearsData[checkYear]) return; 
 
     const startAmount = yearsData[firstYear];
     const endAmount = yearsData[checkYear];
     const n = checkYear - firstYear;
 
-    if (n > 0 && startAmount > 0) {
-      const cagr = (Math.pow(endAmount / startAmount, 1 / n) - 1) * 100;
+    // Защита от мусорных данных: если начальная выплата была меньше 100 рублей, 
+    // скачок до 1000 даст дикие проценты. Требуем минимальную базу.
+    if (n > 0 && startAmount > 100) {
+      let cagr = (Math.pow(endAmount / startAmount, 1 / n) - 1) * 100;
+      
+      // Ограничиваем рост до 100% в год для адекватности графика
+      if (cagr > 100) cagr = 100; 
+      
       cagrData.push({ ticker, cagr });
-    } else if (n === 0 && endAmount > 0) {
-      // Если платили только 1 год, показываем просто сумму (или 0% роста)
-      cagrData.push({ ticker, cagr: 0 });
     }
   });
 
-  // Сортируем по убыванию роста
   cagrData.sort((a, b) => b.cagr - a.cagr);
   
-  // Берем топ-6
   const displayData = cagrData.slice(0, 6);
   const labels = displayData.map(x => x.ticker);
   const values = displayData.map(x => x.cagr);
@@ -8599,7 +8585,7 @@ function renderDivCAGRChart() {
     data: {
       labels: labels,
       datasets: [{
-        label: 'Среднегодовой рост выплат',
+        label: 'Среднегодовой рост',
         data: values,
         backgroundColor: '#8b5cf6',
         borderRadius: 4,
@@ -8630,7 +8616,6 @@ function renderDivCAGRChart() {
     }
   });
 }
-
 // 4. Полученные дивиденды (По месяцам - Синий график)
 function renderDivMonthlySummaryChart(payouts) {
   const ctx = document.getElementById('chart-div-monthly-summary').getContext('2d');
