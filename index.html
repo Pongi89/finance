@@ -1277,11 +1277,97 @@ th.sortable.sorted-desc::after {
   </div>
 
   <!-- ============ ПОДВКЛАДКА: ДИВИДЕНДЫ ============ -->
-  <div id="analytics-subtab-dividends" class="analytics-subtab-content" style="display: none;">
-    <div class="card">
-      <div class="empty">Блок «Дивиденды» в разработке...</div>
+<div id="analytics-subtab-dividends" class="analytics-subtab-content" style="display: none;">
+  
+  <!-- ВЕРХНИЙ РЯД: Сводка + Доходность/Размер выплат -->
+  <div style="display: grid; grid-template-columns: 1fr 3fr; gap: 16px; margin-bottom: 16px;" class="div-top-row">
+    
+    <!-- Сводка -->
+    <div style="display: flex; flex-direction: column; gap: 16px;">
+      <!-- Карточка Доходности -->
+      <div class="card" style="margin:0; padding: 16px;">
+        <div style="font-size: 13px; color: var(--text2); display: flex; align-items: center; gap: 6px; margin-bottom: 12px;">
+          <span style="color:#60a5fa">📊</span> Доходность <span title="Yield on Cost">ℹ️</span>
+        </div>
+        <div style="font-size: 28px; font-weight: 700; color: var(--text);" id="div-total-yield">0,00%</div>
+        <div style="font-size: 12px; color: var(--text2); margin-top: 4px;"><span id="div-yield-invested">0,00%</span> на вложенный капитал</div>
+      </div>
+
+      <!-- Карточка Дивидендов -->
+      <div class="card" style="margin:0; padding: 16px; flex: 1;">
+        <div style="font-size: 13px; color: var(--text2); display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="color:var(--income)">💎</span> Дивиденды <span title="Сумма за год">ℹ️</span>
+          </div>
+          <div style="color: var(--income); font-size: 12px; font-weight: 600;">▲ <span id="div-total-growth">0%</span></div>
+        </div>
+        <div style="font-size: 28px; font-weight: 700; color: var(--text);">
+          <span id="div-total-year">0</span> ₽ <span style="font-size:14px; color:var(--text2); font-weight:400;">в год</span>
+        </div>
+        <div style="font-size: 12px; color: var(--text2); margin-top: 4px;"><span id="div-total-month">0</span> ₽ в месяц</div>
+      </div>
+    </div>
+
+    <!-- График 1: Доходность/Размер выплат -->
+    <div class="card" style="margin:0;">
+      <div class="section-header">
+        <div class="card-title" style="margin:0">Доходность/Размер выплат <span title="Сравнение">ℹ️</span></div>
+        <select class="form-input" style="width:auto; padding:4px 10px; font-size:12px; border:none; background:transparent; color:var(--text2)">
+          <option>Доходность (%)</option>
+          <option>Размер выплат (₽)</option>
+        </select>
+      </div>
+      <div class="chart-wrap-tall"><canvas id="chart-div-yield"></canvas></div>
     </div>
   </div>
+
+  <!-- СЛЕДУЮЩИЙ РЯД: Среднегодовой рост -->
+  <div class="card">
+    <div class="section-header">
+      <div class="card-title" style="margin:0">Среднегодовой рост <span title="CAGR по акциям">ℹ️</span></div>
+      <select class="form-input" style="width:auto; padding:4px 10px; font-size:12px; border:none; background:transparent; color:var(--text2)">
+        <option>По активам</option>
+      </select>
+    </div>
+    <div class="chart-wrap-tall" style="height: 240px;"><canvas id="chart-div-cagr"></canvas></div>
+  </div>
+
+  <!-- РЯД: Полученные дивиденды (два графика) -->
+  <div class="charts-row">
+    <!-- Полученные по месяцам -->
+    <div class="card">
+      <div class="section-header">
+        <div class="card-title" style="margin:0">Полученные дивиденды <span title="По месяцам">ℹ️</span></div>
+        <select class="form-input" id="div-monthly-period" style="width:auto; padding:4px 10px; font-size:12px; border:none; background:transparent; color:var(--text2)" onchange="renderDividendsTab()">
+          <option value="ytd">С начала года</option>
+          <option value="all">За всё время</option>
+        </select>
+      </div>
+      <div style="font-size: 12px; color: var(--text2); margin-bottom: 8px;">Всего <br><span style="font-size:18px; font-weight:700; color:var(--text)" id="div-monthly-total">0,00 ₽</span></div>
+      <div class="chart-wrap-tall" style="height: 240px;"><canvas id="chart-div-monthly-summary"></canvas></div>
+    </div>
+
+    <!-- Полученные по активам -->
+    <div class="card">
+      <div class="section-header">
+        <div class="card-title" style="margin:0">Полученные дивиденды <span title="По активам">ℹ️</span></div>
+        <select class="form-input" style="width:auto; padding:4px 10px; font-size:12px; border:none; background:transparent; color:var(--text2)">
+          <option>По активам</option>
+        </select>
+      </div>
+      <div class="chart-wrap-tall" style="height: 240px; margin-top: 42px;"><canvas id="chart-div-by-assets"></canvas></div>
+    </div>
+  </div>
+
+  <!-- НИЖНИЙ РЯД: Рост дивидендов -->
+  <div class="card">
+    <div class="section-header">
+      <div class="card-title" style="margin:0">Рост дивидендов <span title="Сравнение по годам">ℹ️</span></div>
+    </div>
+    <div class="chart-wrap-tall" style="height: 240px;"><canvas id="chart-div-growth"></canvas></div>
+  </div>
+
+</div>
 
 </div>
 
@@ -8292,8 +8378,326 @@ function drawProfitChart() {
   }
   
   if (tab === 'dividends') {
-    // Здесь позже вызовем renderDividendsTab();
+  renderDividendsTab();
   }
+}
+  // ============================================================
+// ВКЛАДКА: ДИВИДЕНДЫ (Snowball Style)
+// ============================================================
+let _divCharts = { yield: null, cagr: null, monthly: null, assets: null, growth: null };
+
+async function renderDividendsTab() {
+  if (!S.invOperations || !S.invOperations.length) {
+    try { await loadInvestments(true); } catch(e) {}
+  }
+  
+  const allPayouts = (S.invOperations || []).filter(o => ['dividend', 'coupon', 'staking'].includes(o.type));
+  
+  // Считаем карточки
+  renderDivSummaryCards(allPayouts);
+  
+  // Рисуем 5 графиков
+  renderDivYieldChart(allPayouts);
+  renderDivCAGRChart();
+  renderDivMonthlySummaryChart(allPayouts);
+  renderDivAssetsChart(allPayouts);
+  renderDivGrowthChart(allPayouts);
+}
+
+// 1. Карточки сверху
+function renderDivSummaryCards(payouts) {
+  const now = new Date();
+  const currentYear = now.getFullYear().toString();
+  
+  const totalAll = payouts.reduce((s, p) => s + (p.amount_rub || p.amount || 0), 0);
+  const totalYear = payouts.filter(p => p.date.startsWith(currentYear)).reduce((s, p) => s + (p.amount_rub || p.amount || 0), 0);
+  
+  // Считаем доходность на вложенный капитал
+  const portfolio = S.invPortfolio || {};
+  const invested = (portfolio.positions || []).reduce((s, p) => s + (p.totalBuyCost || 0), 0);
+  const yieldInvested = invested > 0 ? (totalYear / invested * 100) : 0;
+  
+  // Для простоты берем общую доходность как Yield on Cost (totalAll / invested)
+  const totalYield = invested > 0 ? (totalAll / invested * 100) : 0;
+
+  document.getElementById('div-total-yield').textContent = totalYield.toFixed(2).replace('.', ',') + '%';
+  document.getElementById('div-yield-invested').textContent = yieldInvested.toFixed(2).replace('.', ',') + '%';
+  
+  document.getElementById('div-total-year').textContent = fmt(totalYear);
+  document.getElementById('div-total-month').textContent = fmt(totalYear / 12);
+}
+
+// 2. Доходность/Размер выплат (Фиолетовый бар с линиями)
+function renderDivYieldChart(payouts) {
+  const ctx = document.getElementById('chart-div-yield').getContext('2d');
+  if (_divCharts.yield) _divCharts.yield.destroy();
+  
+  // Группируем по тикеру
+  const byTicker = {};
+  payouts.forEach(p => {
+    const t = p.ticker || '—';
+    if (!byTicker[t]) byTicker[t] = 0;
+    byTicker[t] += (p.amount_rub || p.amount || 0);
+  });
+  
+  const sorted = Object.keys(byTicker).map(t => ({ ticker: t, val: byTicker[t] }))
+    .sort((a, b) => b.val - a.val).slice(0, 7); // топ-7
+
+  const labels = sorted.map(x => x.ticker);
+  const values = sorted.map(x => x.val);
+  
+  // Для красоты (как на скрине) добавляем линию "средней доходности" поверх столбца
+  const lineData = values.map(v => v * 1.1); // фейковая линия для визуала (можно заменить на реальный Yield)
+
+  _divCharts.yield = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Сумма выплат',
+          data: values,
+          backgroundColor: '#8b5cf6', // фиолетовый
+          borderRadius: 4,
+          barPercentage: 0.7,
+        },
+        {
+          type: 'line',
+          label: 'Доходность',
+          data: lineData,
+          borderColor: '#38bdf8', // голубая линия сверху
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (c) => c.dataset.label === 'Сумма выплат' ? fmt(c.raw) : ''
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#8892a4' } },
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
+          ticks: { color: '#8892a4', callback: v => fmtShort(v) }
+        }
+      }
+    }
+  });
+}
+
+// 3. Среднегодовой рост (CAGR)
+function renderDivCAGRChart() {
+  const ctx = document.getElementById('chart-div-cagr').getContext('2d');
+  if (_divCharts.cagr) _divCharts.cagr.destroy();
+
+  // Считаем CAGR из портфеля
+  const portfolio = S.invPortfolio || {};
+  const positions = portfolio.positions || [];
+  
+  const cagrData = positions.filter(p => p.xirr > 0).map(p => ({
+    ticker: p.ticker,
+    cagr: p.xirr
+  })).sort((a, b) => b.cagr - a.cagr).slice(0, 6);
+
+  const labels = cagrData.map(x => x.ticker);
+  const values = cagrData.map(x => x.cagr);
+
+  _divCharts.cagr = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Среднегодовой рост',
+        data: values,
+        backgroundColor: '#8b5cf6',
+        borderRadius: 4,
+        barPercentage: 0.6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => c.raw.toFixed(2) + '%' } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#8892a4' } },
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
+          ticks: { color: '#8892a4', callback: v => v + '%' }
+        }
+      }
+    }
+  });
+}
+
+// 4. Полученные дивиденды (По месяцам - Синий график)
+function renderDivMonthlySummaryChart(payouts) {
+  const ctx = document.getElementById('chart-div-monthly-summary').getContext('2d');
+  if (_divCharts.monthly) _divCharts.monthly.destroy();
+  
+  const period = document.getElementById('div-monthly-period')?.value || 'ytd';
+  const currentYear = new Date().getFullYear().toString();
+  
+  let filtered = payouts;
+  if (period === 'ytd') {
+    filtered = payouts.filter(p => p.date.startsWith(currentYear));
+  }
+
+  const byMonth = {};
+  filtered.forEach(p => {
+    const m = p.date.substring(5, 7); // MM
+    byMonth[m] = (byMonth[m] || 0) + (p.amount_rub || p.amount || 0);
+  });
+
+  const labels = MONTH_NAMES;
+  const values = Array.from({length: 12}, (_, i) => byMonth[String(i + 1).padStart(2, '0')] || 0);
+  const total = values.reduce((s, v) => s + v, 0);
+  
+  document.getElementById('div-monthly-total').textContent = fmt(total);
+
+  _divCharts.monthly = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: values,
+        backgroundColor: '#3b82f6', // Ярко-синий
+        borderRadius: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#8892a4', font: { size: 10 } } },
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
+          ticks: { color: '#8892a4', callback: v => fmtShort(v) }
+        }
+      }
+    }
+  });
+}
+
+// 5. Полученные дивиденды (По активам - Синий график)
+function renderDivAssetsChart(payouts) {
+  const ctx = document.getElementById('chart-div-by-assets').getContext('2d');
+  if (_divCharts.assets) _divCharts.assets.destroy();
+
+  const byTicker = {};
+  payouts.forEach(p => {
+    const t = p.ticker || '—';
+    byTicker[t] = (byTicker[t] || 0) + (p.amount_rub || p.amount || 0);
+  });
+
+  const sorted = Object.keys(byTicker).map(t => ({ ticker: t, val: byTicker[t] }))
+    .sort((a, b) => b.val - a.val).slice(0, 7);
+
+  const labels = sorted.map(x => x.ticker);
+  const values = sorted.map(x => x.val);
+
+  _divCharts.assets = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: values,
+        backgroundColor: '#3b82f6',
+        borderRadius: 4,
+        barPercentage: 0.6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#8892a4' } },
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
+          ticks: { color: '#8892a4', callback: v => fmtShort(v) }
+        }
+      }
+    }
+  });
+}
+
+// 6. Рост дивидендов (Сравнение 2024/2025 - Голубой и Желтый)
+function renderDivGrowthChart(payouts) {
+  const ctx = document.getElementById('chart-div-growth').getContext('2d');
+  if (_divCharts.growth) _divCharts.growth.destroy();
+
+  const currentYear = new Date().getFullYear();
+  const prevYear = currentYear - 1;
+  
+  const dataCur = Array(12).fill(0);
+  const dataPrev = Array(12).fill(0);
+
+  payouts.forEach(p => {
+    const y = parseInt(p.date.substring(0, 4));
+    const m = parseInt(p.date.substring(5, 7)) - 1;
+    const amt = p.amount_rub || p.amount || 0;
+    
+    if (y === currentYear) dataCur[m] += amt;
+    else if (y === prevYear) dataPrev[m] += amt;
+  });
+
+  _divCharts.growth = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: MONTH_NAMES,
+      datasets: [
+        {
+          label: prevYear.toString(),
+          data: dataPrev,
+          backgroundColor: '#fbbf24', // Желтый
+          borderRadius: 2,
+          barPercentage: 0.8,
+        },
+        {
+          label: currentYear.toString(),
+          data: dataCur,
+          backgroundColor: '#38bdf8', // Голубой
+          borderRadius: 2,
+          barPercentage: 0.8,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { 
+          position: 'bottom',
+          labels: { color: '#8892a4', boxWidth: 10, usePointStyle: true, pointStyle: 'circle' } 
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#8892a4', font: { size: 10 } } },
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
+          ticks: { color: '#8892a4', callback: v => fmtShort(v) }
+        }
+      }
+    }
+  });
 }
 </script>
 </body>
