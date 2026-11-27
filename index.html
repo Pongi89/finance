@@ -8529,28 +8529,77 @@ function renderDivYieldChart(payouts) {
 }
 
 // 3. Среднегодовой рост (CAGR)
+// 3. Среднегодовой рост (CAGR дивидендных выплат)
 function renderDivCAGRChart() {
   const ctx = document.getElementById('chart-div-cagr').getContext('2d');
   if (_divCharts.cagr) _divCharts.cagr.destroy();
 
-  // Считаем CAGR из портфеля
-  const portfolio = S.invPortfolio || {};
-  const positions = portfolio.positions || [];
+  const payouts = (S.invOperations || []).filter(o => ['dividend', 'coupon', 'staking'].includes(o.type));
+  const currentYear = new Date().getFullYear();
   
-  const cagrData = positions.filter(p => p.xirr > 0).map(p => ({
-    ticker: p.ticker,
-    cagr: p.xirr
-  })).sort((a, b) => b.cagr - a.cagr).slice(0, 6);
+  // Группируем выплаты по тикеру и годам
+  const history = {}; // { ticker: { year: amount } }
+  
+  payouts.forEach(p => {
+    const t = String(p.ticker || '').replace(/@$/, '').toUpperCase();
+    const y = parseInt(p.date.substring(0, 4));
+    const amt = p.amount_rub || p.amount || 0;
+    if (!t) return;
+    
+    if (!history[t]) history[t] = {};
+    if (!history[t][y]) history[t][y] = 0;
+    history[t][y] += amt;
+  });
 
-  const labels = cagrData.map(x => x.ticker);
-  const values = cagrData.map(x => x.cagr);
+  const cagrData = [];
+
+  Object.keys(history).forEach(ticker => {
+    const yearsData = history[ticker];
+    const years = Object.keys(yearsData).map(Number).sort((a, b) => a - b);
+    
+    if (years.length === 0) return;
+    
+    // Если в текущем году не платили, но платили в прошлом — это падение на 100% (или исключаем)
+    // Для Snowball-стиля берем последние 3-5 лет.
+    const firstYear = years[0];
+    const lastYear = years[years.length - 1];
+    
+    // Проверяем, платили ли в этом году (или в прошлом, если год еще не закончился)
+    const checkYear = yearsData[currentYear] ? currentYear : currentYear - 1;
+    if (!yearsData[checkYear]) return; // Если в последний год не платили — не показываем
+
+    const startAmount = yearsData[firstYear];
+    const endAmount = yearsData[checkYear];
+    const n = checkYear - firstYear;
+
+    if (n > 0 && startAmount > 0) {
+      const cagr = (Math.pow(endAmount / startAmount, 1 / n) - 1) * 100;
+      cagrData.push({ ticker, cagr });
+    } else if (n === 0 && endAmount > 0) {
+      // Если платили только 1 год, показываем просто сумму (или 0% роста)
+      cagrData.push({ ticker, cagr: 0 });
+    }
+  });
+
+  // Сортируем по убыванию роста
+  cagrData.sort((a, b) => b.cagr - a.cagr);
+  
+  // Берем топ-6
+  const displayData = cagrData.slice(0, 6);
+  const labels = displayData.map(x => x.ticker);
+  const values = displayData.map(x => x.cagr);
+
+  if (!labels.length) {
+    ctx.canvas.parentElement.innerHTML = '<div class="empty">Недостаточно истории для расчёта роста</div>';
+    return;
+  }
 
   _divCharts.cagr = new Chart(ctx, {
     type: 'bar',
     data: {
       labels: labels,
       datasets: [{
-        label: 'Среднегодовой рост',
+        label: 'Среднегодовой рост выплат',
         data: values,
         backgroundColor: '#8b5cf6',
         borderRadius: 4,
@@ -8562,14 +8611,20 @@ function renderDivCAGRChart() {
       maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: c => c.raw.toFixed(2) + '%' } }
+        tooltip: { 
+          callbacks: { 
+            label: c => {
+              const val = c.raw;
+              return `${val > 0 ? '+' : ''}${val.toFixed(2)}% в год`;
+            } 
+          } 
+        }
       },
       scales: {
         x: { grid: { display: false }, ticks: { color: '#8892a4' } },
         y: { 
-          beginAtZero: true,
           grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
-          ticks: { color: '#8892a4', callback: v => v + '%' }
+          ticks: { color: '#8892a4', callback: v => (v > 0 ? '+' : '') + v + '%' }
         }
       }
     }
