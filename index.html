@@ -8520,7 +8520,7 @@ function renderDivYieldChart(payouts) {
   });
 }
 
-// 3. Среднегодовой рост (Ограниченный CAGR)
+// 3. Среднегодовой рост (Только для тех, кто платит регулярно)
 function renderDivCAGRChart() {
   const ctx = document.getElementById('chart-div-cagr').getContext('2d');
   if (_divCharts.cagr) _divCharts.cagr.destroy();
@@ -8528,6 +8528,7 @@ function renderDivCAGRChart() {
   const payouts = (S.invOperations || []).filter(o => ['dividend', 'coupon', 'staking'].includes(o.type));
   const currentYear = new Date().getFullYear();
   
+  // Группируем выплаты по тикеру и годам
   const history = {};
   payouts.forEach(p => {
     const t = String(p.ticker || '').replace(/@$/, '').toUpperCase();
@@ -8544,39 +8545,46 @@ function renderDivCAGRChart() {
 
   Object.keys(history).forEach(ticker => {
     const yearsData = history[ticker];
-    const years = Object.keys(yearsData).map(Number).sort((a, b) => a - b);
+    const years = Object.keys(yearsData).map(Number).sort((a, b) => b - a); // Сортируем от новых к старым
     
-    if (years.length < 2) return; // Нужно минимум 2 года для роста
+    if (years.length < 2) return; // Нужно минимум 2 года с выплатами
+
+    // Находим последний год с выплатами
+    const lastYear = years[0];
     
-    const firstYear = years[0];
-    // Если в текущем году не платили, берем прошлый
-    const checkYear = yearsData[currentYear] ? currentYear : currentYear - 1;
-    if (!yearsData[checkYear]) return; 
+    // Находим предыдущий год с выплатами
+    const prevYear = years[1]; // Так как years отсортирован по убыванию
 
-    const startAmount = yearsData[firstYear];
-    const endAmount = yearsData[checkYear];
-    const n = checkYear - firstYear;
+    // Проверяем, что они идут подряд (например, 2023 и 2022)
+    // Разница должна быть 1 год.
+    if (lastYear - prevYear !== 1) return; // Если был пропуск (например, 2023 и 2021), не считаем рост
 
-    // Защита от мусорных данных: если начальная выплата была меньше 100 рублей, 
-    // скачок до 1000 даст дикие проценты. Требуем минимальную базу.
-    if (n > 0 && startAmount > 100) {
-      let cagr = (Math.pow(endAmount / startAmount, 1 / n) - 1) * 100;
+    const startAmount = yearsData[prevYear];
+    const endAmount = yearsData[lastYear];
+    
+    // Защита от мусорных данных (если выплата была слишком маленькой)
+    if (startAmount > 100 && endAmount > 0) {
+      // Считаем рост за 1 год (так как мы проверили, что они идут подряд)
+      let cagr = ((endAmount / startAmount) - 1) * 100;
       
       // Ограничиваем рост до 100% в год для адекватности графика
       if (cagr > 100) cagr = 100; 
+      if (cagr < -100) cagr = -100;
       
       cagrData.push({ ticker, cagr });
     }
   });
 
+  // Сортируем по убыванию роста
   cagrData.sort((a, b) => b.cagr - a.cagr);
   
+  // Берем топ-6
   const displayData = cagrData.slice(0, 6);
   const labels = displayData.map(x => x.ticker);
   const values = displayData.map(x => x.cagr);
 
   if (!labels.length) {
-    ctx.canvas.parentElement.innerHTML = '<div class="empty">Недостаточно истории для расчёта роста</div>';
+    ctx.canvas.parentElement.innerHTML = '<div class="empty">Нет активов с регулярными выплатами для расчёта роста</div>';
     return;
   }
 
