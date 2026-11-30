@@ -1322,15 +1322,18 @@ th.sortable.sorted-desc::after {
   </div>
 
   <!-- СЛЕДУЮЩИЙ РЯД: Среднегодовой рост -->
-  <div class="card">
-    <div class="section-header">
-      <div class="card-title" style="margin:0">Среднегодовой рост <span title="CAGR по акциям">ℹ️</span></div>
+<div class="card">
+  <div class="section-header">
+    <div class="card-title" style="margin:0">Среднегодовой рост <span title="DPS по данным Мосбиржи">ℹ️</span></div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button class="csv-btn" onclick="forceSyncDividends()" id="btn-sync-div">🔄 Обновить с Мосбиржи</button>
       <select class="form-input" style="width:auto; padding:4px 10px; font-size:12px; border:none; background:transparent; color:var(--text2)">
         <option>По активам</option>
       </select>
     </div>
-    <div class="chart-wrap-tall" style="height: 240px;"><canvas id="chart-div-cagr"></canvas></div>
   </div>
+  <div class="chart-wrap-tall" style="height: 240px;"><canvas id="chart-div-cagr"></canvas></div>
+</div>
 
   <!-- РЯД: Полученные дивиденды (два графика) -->
   <div class="charts-row">
@@ -8775,6 +8778,131 @@ function renderDivGrowthChart(payouts) {
           beginAtZero: true,
           grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
           ticks: { color: '#8892a4', callback: v => fmtShort(v) }
+        }
+      }
+    }
+  });
+}
+  async function forceSyncDividends() {
+  const btn = document.getElementById('btn-sync-div');
+  const originalText = btn.innerHTML;
+  btn.innerHTML = '⏳ Загрузка...';
+  btn.disabled = true;
+  
+  try {
+    const res = await apiGet({ action: 'syncDividendsFromMoex' });
+    if (res.success) {
+      showToast(`Обновлено ${res.count} записей`, 'success');
+      renderDivCAGRChart(); // Перерисовываем график
+    } else {
+      showToast('Ошибка: ' + (res.error || 'неизвестно'), 'error');
+    }
+  } catch(e) {
+    showToast('Ошибка синхронизации', 'error');
+  } finally {
+    btn.innerHTML = originalText;
+    btn.disabled = false;
+  }
+}
+
+// 3. Среднегодовой рост (Из листа dividends)
+async function renderDivCAGRChart() {
+  const ctx = document.getElementById('chart-div-cagr').getContext('2d');
+  if (_divCharts.cagr) _divCharts.cagr.destroy();
+
+  let dpsData = [];
+  try {
+    const res = await apiGet({ action: 'getDividendsDPS' });
+    dpsData = res.data || [];
+  } catch(e) {
+    console.warn('Не удалось загрузить DPS', e);
+  }
+
+  if (!dpsData.length) {
+    ctx.canvas.parentElement.innerHTML = '<div class="empty">Нажмите «Обновить с Мосбиржи» для загрузки данных</div>';
+    return;
+  }
+
+  // Группируем по тикеру
+  const byTicker = {};
+  dpsData.forEach(d => {
+    if (!byTicker[d.ticker]) byTicker[d.ticker] = {};
+    byTicker[d.ticker][d.year] = d.dps;
+  });
+
+  const currentYear = new Date().getFullYear();
+  const cagrData = [];
+
+  Object.keys(byTicker).forEach(ticker => {
+    const yearsData = byTicker[ticker];
+    const years = Object.keys(yearsData).map(Number).sort((a, b) => b - a);
+    
+    if (years.length < 2) return;
+
+    const lastYear = years[0];
+    const prevYear = years[1];
+
+    if (lastYear - prevYear !== 1) return;
+
+    const startDps = yearsData[prevYear];
+    const endDps = yearsData[lastYear];
+    
+    if (startDps > 0.01 && endDps > 0) {
+      let growth = ((endDps / startDps) - 1) * 100;
+      if (growth > 100) growth = 100; 
+      if (growth < -100) growth = -100;
+      
+      cagrData.push({ ticker, growth, startDps, endDps });
+    }
+  });
+
+  cagrData.sort((a, b) => b.growth - a.growth);
+  
+  const displayData = cagrData.slice(0, 6);
+  const labels = displayData.map(x => x.ticker);
+  const values = displayData.map(x => x.growth);
+
+  if (!labels.length) {
+    ctx.canvas.parentElement.innerHTML = '<div class="empty">Недостаточно данных для расчёта роста (нужно минимум 2 года подряд)</div>';
+    return;
+  }
+
+  _divCharts.cagr = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Рост дивиденда на акцию',
+        data: values,
+        backgroundColor: '#8b5cf6',
+        borderRadius: 4,
+        barPercentage: 0.6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { 
+          callbacks: { 
+            label: c => {
+              const val = c.raw;
+              const item = displayData.find(x => x.ticker === c.label);
+              return [
+                `${val > 0 ? '+' : ''}${val.toFixed(2)}% (DPS)`,
+                `Год 1: ${item.startDps.toFixed(2)} ₽/акц`,
+                `Год 2: ${item.endDps.toFixed(2)} ₽/акц`
+              ];
+            } 
+          } 
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#8892a4' } },
+        y: { 
+          grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
+          ticks: { color: '#8892a4', callback: v => (v > 0 ? '+' : '') + v + '%' }
         }
       }
     }
