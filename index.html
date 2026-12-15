@@ -1282,44 +1282,56 @@ th.sortable.sorted-desc::after {
   <!-- ВЕРХНИЙ РЯД: Сводка + Доходность/Размер выплат -->
   <div style="display: grid; grid-template-columns: 1fr 3fr; gap: 16px; margin-bottom: 16px;" class="div-top-row">
     
-    <!-- Сводка -->
-    <div style="display: flex; flex-direction: column; gap: 16px;">
-      <!-- Карточка Доходности -->
-      <div class="card" style="margin:0; padding: 16px;">
-        <div style="font-size: 13px; color: var(--text2); display: flex; align-items: center; gap: 6px; margin-bottom: 12px;">
-          <span style="color:#60a5fa">📊</span> Доходность <span title="Yield on Cost">ℹ️</span>
-        </div>
-        <div style="font-size: 28px; font-weight: 700; color: var(--text);" id="div-total-yield">0,00%</div>
-        <div style="font-size: 12px; color: var(--text2); margin-top: 4px;"><span id="div-yield-invested">0,00%</span> на вложенный капитал</div>
+<!-- Сводка -->
+<div style="display: flex; flex-direction: column; gap: 16px;">
+  <!-- Карточка Yield on Cost + Current Yield -->
+  <div class="card" style="margin:0; padding: 16px;">
+    <div style="font-size: 13px; color: var(--text2); display: flex; align-items: center; gap: 6px; margin-bottom: 12px;">
+      <span style="color:#60a5fa">📊</span> Доходность (TTM)
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div>
+        <div style="font-size:11px; color:var(--text2)">Yield on Cost</div>
+        <div style="font-size: 24px; font-weight: 700; color: var(--text);" id="div-yoc">0,00%</div>
       </div>
-
-      <!-- Карточка Дивидендов -->
-      <div class="card" style="margin:0; padding: 16px; flex: 1;">
-        <div style="font-size: 13px; color: var(--text2); display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="color:var(--income)">💎</span> Дивиденды <span title="Сумма за год">ℹ️</span>
-          </div>
-          <div style="color: var(--income); font-size: 12px; font-weight: 600;">▲ <span id="div-total-growth">0%</span></div>
-        </div>
-        <div style="font-size: 28px; font-weight: 700; color: var(--text);">
-          <span id="div-total-year">0</span> ₽ <span style="font-size:14px; color:var(--text2); font-weight:400;">в год</span>
-        </div>
-        <div style="font-size: 12px; color: var(--text2); margin-top: 4px;"><span id="div-total-month">0</span> ₽ в месяц</div>
+      <div>
+        <div style="font-size:11px; color:var(--text2)">Current Yield</div>
+        <div style="font-size: 24px; font-weight: 700; color: var(--accent);" id="div-current-yield">0,00%</div>
       </div>
     </div>
-
-    <!-- График 1: Доходность/Размер выплат -->
-    <div class="card" style="margin:0;">
-      <div class="section-header">
-        <div class="card-title" style="margin:0">Доходность/Размер выплат <span title="Сравнение">ℹ️</span></div>
-        <select class="form-input" style="width:auto; padding:4px 10px; font-size:12px; border:none; background:transparent; color:var(--text2)">
-          <option>Доходность (%)</option>
-          <option>Размер выплат (₽)</option>
-        </select>
-      </div>
-      <div class="chart-wrap-tall"><canvas id="chart-div-yield"></canvas></div>
+    <div style="font-size: 11px; color: var(--text2); margin-top: 10px;">
+      Выплаты за 12 мес / стоимость позиций
     </div>
   </div>
+
+  <!-- Карточка суммы -->
+  <div class="card" style="margin:0; padding: 16px; flex: 1;">
+    <div style="font-size: 13px; color: var(--text2); display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="color:var(--income)">💎</span> Дивиденды (TTM)
+      </div>
+    </div>
+    <div style="font-size: 28px; font-weight: 700; color: var(--text);">
+      <span id="div-total-year">0</span> ₽
+    </div>
+    <div style="font-size: 12px; color: var(--text2); margin-top: 4px;">
+      ~<span id="div-total-month">0</span> ₽ / мес
+    </div>
+  </div>
+</div>
+
+<!-- График 1 -->
+<div class="card" style="margin:0;">
+  <div class="section-header">
+    <div class="card-title" style="margin:0">Доходность / Размер выплат</div>
+    <select class="form-input" id="div-yield-mode" style="width:auto; padding:4px 10px; font-size:12px; border:none; background:transparent; color:var(--text2)" onchange="renderDivYieldChart(_lastDivPayouts)">
+      <option value="yoc">Yield on Cost (%)</option>
+      <option value="current">Current Yield (%)</option>
+      <option value="amount">Размер выплат (₽)</option>
+    </select>
+  </div>
+  <div class="chart-wrap-tall"><canvas id="chart-div-yield"></canvas></div>
+</div>
 
   <!-- СЛЕДУЮЩИЙ РЯД: Среднегодовой рост -->
 <div class="card">
@@ -8387,19 +8399,31 @@ function drawProfitChart() {
   // ============================================================
 // ВКЛАДКА: ДИВИДЕНДЫ (Snowball Style)
 // ============================================================
+// ============================================================
+// ВКЛАДКА: ДИВИДЕНДЫ
+// ============================================================
 let _divCharts = { yield: null, cagr: null, monthly: null, assets: null, growth: null };
+let _lastDivPayouts = []; // кэш для перерисовки по селекту
+
+function normTicker(t) {
+  return String(t || '').replace(/@$/, '').trim().toUpperCase() || '—';
+}
+
+function getTTMCutoff() {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 1);
+  return d.toISOString().substring(0, 10);
+}
 
 async function renderDividendsTab() {
   if (!S.invOperations || !S.invOperations.length) {
     try { await loadInvestments(true); } catch(e) {}
   }
-  
-  const allPayouts = (S.invOperations || []).filter(o => ['dividend', 'coupon', 'staking'].includes(o.type));
-  
-  // Считаем карточки
+  // Только дивиденды (для этого раздела). Купоны/стейкинг — отдельно, если нужно.
+  const allPayouts = (S.invOperations || []).filter(o => o.type === 'dividend');
+  _lastDivPayouts = allPayouts;
+
   renderDivSummaryCards(allPayouts);
-  
-  // Рисуем 5 графиков
   renderDivYieldChart(allPayouts);
   renderDivCAGRChart();
   renderDivMonthlySummaryChart(allPayouts);
@@ -8407,98 +8431,130 @@ async function renderDividendsTab() {
   renderDivGrowthChart(allPayouts);
 }
 
-// 1. Карточки сверху
+// ---------- 1. Карточки ----------
 function renderDivSummaryCards(payouts) {
-  const now = new Date();
-  const currentYear = now.getFullYear().toString();
-  
-  const totalAll = payouts.reduce((s, p) => s + (p.amount_rub || p.amount || 0), 0);
-  const totalYear = payouts.filter(p => p.date.startsWith(currentYear)).reduce((s, p) => s + (p.amount_rub || p.amount || 0), 0);
-  
-  // Считаем доходность на вложенный капитал
-  const portfolio = S.invPortfolio || {};
-  const invested = (portfolio.positions || []).reduce((s, p) => s + (p.totalBuyCost || 0), 0);
-  const yieldInvested = invested > 0 ? (totalYear / invested * 100) : 0;
-  
-  // Для простоты берем общую доходность как Yield on Cost (totalAll / invested)
-  const totalYield = invested > 0 ? (totalAll / invested * 100) : 0;
+  const cutoff = getTTMCutoff();
+  const ttm = payouts.filter(p => p.date >= cutoff);
+  const totalTTM = ttm.reduce((s, p) => s + (p.amount_rub || p.amount || 0), 0);
 
-  document.getElementById('div-total-yield').textContent = totalYield.toFixed(2).replace('.', ',') + '%';
-  document.getElementById('div-yield-invested').textContent = yieldInvested.toFixed(2).replace('.', ',') + '%';
-  
-  document.getElementById('div-total-year').textContent = fmt(totalYear);
-  document.getElementById('div-total-month').textContent = fmt(totalYear / 12);
+  const positions = (S.invPortfolio && S.invPortfolio.positions) || [];
+  // Только акции / фонды, которые реально в портфеле
+  const stockPositions = positions.filter(p => {
+    const t = (p.asset_type || '').toLowerCase();
+    return !['bond', 'currency_bond', 'metal', 'gold'].includes(t);
+  });
+
+  const totalCost = stockPositions.reduce((s, p) => s + (p.totalBuyCost || p.totalInvested || 0), 0);
+  const totalValue = stockPositions.reduce((s, p) => s + (p.currentValue || 0), 0);
+
+  const yoc = totalCost > 0 ? (totalTTM / totalCost * 100) : 0;
+  const currentYield = totalValue > 0 ? (totalTTM / totalValue * 100) : 0;
+
+  const elYoc = document.getElementById('div-yoc');
+  const elCur = document.getElementById('div-current-yield');
+  const elYear = document.getElementById('div-total-year');
+  const elMonth = document.getElementById('div-total-month');
+
+  if (elYoc) elYoc.textContent = yoc.toFixed(2).replace('.', ',') + '%';
+  if (elCur) elCur.textContent = currentYield.toFixed(2).replace('.', ',') + '%';
+  if (elYear) elYear.textContent = fmt(totalTTM);
+  if (elMonth) elMonth.textContent = fmt(totalTTM / 12);
 }
 
-// 2. Доходность/Размер выплат (Текущая дивидендная доходность на вложенный капитал)
+// ---------- 2. График Доходность / Размер выплат ----------
 function renderDivYieldChart(payouts) {
-  const ctx = document.getElementById('chart-div-yield').getContext('2d');
-  if (_divCharts.yield) _divCharts.yield.destroy();
-  
-  const portfolio = S.invPortfolio || {};
-  const positions = portfolio.positions || [];
-  
-  // Дата 12 месяцев назад
-  const oneYearAgo = new Date();
-  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-  const oneYearAgoStr = oneYearAgo.toISOString().substring(0, 10);
+  const canvas = document.getElementById('chart-div-yield');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (_divCharts.yield) { _divCharts.yield.destroy(); _divCharts.yield = null; }
 
-  const yieldData = {};
-  
-  // Считаем выплаты ТОЛЬКО за последние 12 месяцев
-  payouts.forEach(p => {
-    if (p.date < oneYearAgoStr) return; // Отсекаем старые выплаты
-    const t = String(p.ticker || '').replace(/@$/, '').toUpperCase() || '—';
-    if (!yieldData[t]) yieldData[t] = { totalPayout: 0, invested: 0 };
-    yieldData[t].totalPayout += (p.amount_rub || p.amount || 0);
+  const mode = document.getElementById('div-yield-mode')?.value || 'yoc';
+  const cutoff = getTTMCutoff();
+  const ttmPayouts = (payouts || []).filter(p => p.date >= cutoff);
+
+  // Сумма выплат по тикеру (TTM)
+  const payoutByTicker = {};
+  ttmPayouts.forEach(p => {
+    const t = normTicker(p.ticker);
+    payoutByTicker[t] = (payoutByTicker[t] || 0) + (p.amount_rub || p.amount || 0);
   });
 
-  // Добавляем вложенный капитал из портфеля
+  const positions = (S.invPortfolio && S.invPortfolio.positions) || [];
+  const byTicker = {};
+
+  // База — текущие позиции (акции/фонды)
   positions.forEach(pos => {
-    const t = String(pos.ticker || '').replace(/@$/, '').toUpperCase();
-    if (yieldData[t]) {
-      yieldData[t].invested += (pos.totalBuyCost || pos.totalCost || 0);
+    const t = normTicker(pos.ticker);
+    const at = (pos.asset_type || '').toLowerCase();
+    if (['bond', 'currency_bond', 'metal', 'gold'].includes(at)) return;
+
+    if (!byTicker[t]) {
+      byTicker[t] = { payout: 0, cost: 0, value: 0 };
     }
+    byTicker[t].cost += (pos.totalBuyCost || pos.totalInvested || 0);
+    byTicker[t].value += (pos.currentValue || 0);
   });
 
-  // Формируем массив, считаем % и сортируем
-  const sorted = Object.keys(yieldData).map(t => ({
-    ticker: t,
-    yieldPct: yieldData[t].invested > 0 ? (yieldData[t].totalPayout / yieldData[t].invested * 100) : 0
-  })).filter(x => x.yieldPct > 0) // Показываем только тех, кто платил в этом году
-    .sort((a, b) => b.yieldPct - a.yieldPct)
-    .slice(0, 7); 
+  // Добавляем выплаты (в т.ч. по закрытым, если вдруг есть TTM)
+  Object.keys(payoutByTicker).forEach(t => {
+    if (!byTicker[t]) byTicker[t] = { payout: 0, cost: 0, value: 0 };
+    byTicker[t].payout = payoutByTicker[t];
+  });
 
-  const labels = sorted.map(x => x.ticker);
-  const values = sorted.map(x => x.yieldPct);
-  
-  // Линия-маркер сверху (визуальный эффект)
-  const lineData = values.map(v => v + 2); 
+  let items = Object.keys(byTicker).map(t => {
+    const d = byTicker[t];
+    const yoc = d.cost > 0 ? (d.payout / d.cost * 100) : 0;
+    const cur = d.value > 0 ? (d.payout / d.value * 100) : 0;
+    return { ticker: t, payout: d.payout, yoc, cur, cost: d.cost, value: d.value };
+  }).filter(x => x.payout > 0);
 
-  _divCharts.yield = new Chart(ctx, {
+  if (mode === 'yoc') {
+    items.sort((a, b) => b.yoc - a.yoc);
+  } else if (mode === 'current') {
+    items.sort((a, b) => b.cur - a.cur);
+  } else {
+    items.sort((a, b) => b.payout - a.payout);
+  }
+  items = items.slice(0, 10);
+
+  if (!items.length) {
+    canvas.parentElement.innerHTML = '<div class="empty">Нет дивидендов за последние 12 месяцев</div>';
+    return;
+  }
+
+  // Если canvas был заменён на empty — восстанавливаем
+  if (!document.getElementById('chart-div-yield')) {
+    canvas.parentElement.innerHTML = '<canvas id="chart-div-yield"></canvas>';
+  }
+  const ctx2 = document.getElementById('chart-div-yield').getContext('2d');
+
+  const labels = items.map(x => x.ticker);
+  let values, label, isPct;
+  if (mode === 'amount') {
+    values = items.map(x => x.payout);
+    label = 'Выплаты (₽)';
+    isPct = false;
+  } else if (mode === 'current') {
+    values = items.map(x => x.cur);
+    label = 'Current Yield (%)';
+    isPct = true;
+  } else {
+    values = items.map(x => x.yoc);
+    label = 'Yield on Cost (%)';
+    isPct = true;
+  }
+
+  _divCharts.yield = new Chart(ctx2, {
     type: 'bar',
     data: {
-      labels: labels,
-      datasets: [
-        {
-          label: 'Доходность',
-          data: values,
-          backgroundColor: '#8b5cf6',
-          borderRadius: 4,
-          barPercentage: 0.7,
-          order: 2
-        },
-        {
-          type: 'line',
-          label: 'Маркер',
-          data: lineData,
-          borderColor: '#38bdf8',
-          borderWidth: 2,
-          pointRadius: 0,
-          fill: false,
-          order: 1
-        }
-      ]
+      labels,
+      datasets: [{
+        label,
+        data: values,
+        backgroundColor: '#8b5cf6',
+        borderRadius: 4,
+        barPercentage: 0.7,
+      }]
     },
     options: {
       responsive: true,
@@ -8507,97 +8563,117 @@ function renderDivYieldChart(payouts) {
         legend: { display: false },
         tooltip: {
           callbacks: {
-            label: (c) => c.dataset.label === 'Доходность' ? `Доходность: ${c.raw.toFixed(2)}%` : null
+            label: (c) => {
+              const item = items[c.dataIndex];
+              if (mode === 'amount') {
+                return [
+                  `Выплаты TTM: ${fmt(item.payout)}`,
+                  `YoC: ${item.yoc.toFixed(2)}%`,
+                  `Current: ${item.cur.toFixed(2)}%`
+                ];
+              }
+              return [
+                `${label}: ${c.raw.toFixed(2)}%`,
+                `Выплаты: ${fmt(item.payout)}`,
+                `Cost: ${fmt(item.cost)}`,
+                `Value: ${fmt(item.value)}`
+              ];
+            }
           }
         }
       },
       scales: {
         x: { grid: { display: false }, ticks: { color: '#8892a4' } },
-        y: { 
+        y: {
           beginAtZero: true,
           grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
-          ticks: { color: '#8892a4', callback: v => v + '%' }
+          ticks: {
+            color: '#8892a4',
+            callback: v => isPct ? v + '%' : fmtShort(v)
+          }
         }
       }
     }
   });
 }
 
-// 3. Среднегодовой рост (Только для тех, кто платит регулярно)
-function renderDivCAGRChart() {
-  const ctx = document.getElementById('chart-div-cagr').getContext('2d');
-  if (_divCharts.cagr) _divCharts.cagr.destroy();
+// ---------- 3. Среднегодовой рост (DPS из листа dividends) ----------
+async function renderDivCAGRChart() {
+  const canvas = document.getElementById('chart-div-cagr');
+  if (!canvas) return;
+  const parent = canvas.parentElement;
+  if (_divCharts.cagr) { _divCharts.cagr.destroy(); _divCharts.cagr = null; }
 
-  const payouts = (S.invOperations || []).filter(o => ['dividend', 'coupon', 'staking'].includes(o.type));
-  const currentYear = new Date().getFullYear();
-  
-  // Группируем выплаты по тикеру и годам
-  const history = {};
-  payouts.forEach(p => {
-    const t = String(p.ticker || '').replace(/@$/, '').toUpperCase();
-    const y = parseInt(p.date.substring(0, 4));
-    const amt = p.amount_rub || p.amount || 0;
-    if (!t) return;
-    
-    if (!history[t]) history[t] = {};
-    if (!history[t][y]) history[t][y] = 0;
-    history[t][y] += amt;
+  let dpsData = [];
+  try {
+    const res = await apiGet({ action: 'getDividendsDPS' });
+    dpsData = res.data || [];
+  } catch (e) {
+    console.warn('Не удалось загрузить DPS', e);
+  }
+
+  if (!dpsData.length) {
+    parent.innerHTML = '<div class="empty">Нажмите «Обновить с Мосбиржи» — загрузим историю DPS по акциям портфеля</div>';
+    return;
+  }
+
+  // Восстанавливаем canvas, если был empty
+  if (!document.getElementById('chart-div-cagr')) {
+    parent.innerHTML = '<canvas id="chart-div-cagr"></canvas>';
+  }
+  const ctx = document.getElementById('chart-div-cagr').getContext('2d');
+
+  const byTicker = {};
+  dpsData.forEach(d => {
+    const t = normTicker(d.ticker);
+    if (!byTicker[t]) byTicker[t] = {};
+    const y = parseInt(d.year);
+    if (!y || isNaN(d.dps)) return;
+    byTicker[t][y] = (byTicker[t][y] || 0) + parseFloat(d.dps);
   });
 
   const cagrData = [];
+  Object.keys(byTicker).forEach(ticker => {
+    const years = Object.keys(byTicker[ticker]).map(Number).sort((a, b) => a - b);
+    if (years.length < 2) return;
 
-  Object.keys(history).forEach(ticker => {
-    const yearsData = history[ticker];
-    const years = Object.keys(yearsData).map(Number).sort((a, b) => b - a); // Сортируем от новых к старым
-    
-    if (years.length < 2) return; // Нужно минимум 2 года с выплатами
-
-    // Находим последний год с выплатами
-    const lastYear = years[0];
-    
-    // Находим предыдущий год с выплатами
-    const prevYear = years[1]; // Так как years отсортирован по убыванию
-
-    // Проверяем, что они идут подряд (например, 2023 и 2022)
-    // Разница должна быть 1 год.
-    if (lastYear - prevYear !== 1) return; // Если был пропуск (например, 2023 и 2021), не считаем рост
-
-    const startAmount = yearsData[prevYear];
-    const endAmount = yearsData[lastYear];
-    
-    // Защита от мусорных данных (если выплата была слишком маленькой)
-    if (startAmount > 100 && endAmount > 0) {
-      // Считаем рост за 1 год (так как мы проверили, что они идут подряд)
-      let cagr = ((endAmount / startAmount) - 1) * 100;
-      
-      // Ограничиваем рост до 100% в год для адекватности графика
-      if (cagr > 100) cagr = 100; 
-      if (cagr < -100) cagr = -100;
-      
-      cagrData.push({ ticker, cagr });
+    // Берём самый длинный непрерывный хвост с конца
+    let end = years[years.length - 1];
+    let start = end;
+    for (let i = years.length - 2; i >= 0; i--) {
+      if (years[i] === start - 1) start = years[i];
+      else break;
     }
+    const n = end - start;
+    if (n < 1) return;
+
+    const startDps = byTicker[ticker][start];
+    const endDps = byTicker[ticker][end];
+    if (startDps <= 0.01 || endDps <= 0) return;
+
+    // CAGR = (end/start)^(1/n) - 1
+    let cagr = (Math.pow(endDps / startDps, 1 / n) - 1) * 100;
+    if (cagr > 100) cagr = 100;
+    if (cagr < -80) cagr = -80;
+
+    cagrData.push({ ticker, cagr, start, end, startDps, endDps, years: n });
   });
 
-  // Сортируем по убыванию роста
   cagrData.sort((a, b) => b.cagr - a.cagr);
-  
-  // Берем топ-6
-  const displayData = cagrData.slice(0, 6);
-  const labels = displayData.map(x => x.ticker);
-  const values = displayData.map(x => x.cagr);
+  const display = cagrData.slice(0, 8);
 
-  if (!labels.length) {
-    ctx.canvas.parentElement.innerHTML = '<div class="empty">Нет активов с регулярными выплатами для расчёта роста</div>';
+  if (!display.length) {
+    parent.innerHTML = '<div class="empty">Недостаточно данных (нужно ≥2 года подряд с DPS)</div>';
     return;
   }
 
   _divCharts.cagr = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: labels,
+      labels: display.map(x => x.ticker),
       datasets: [{
-        label: 'Среднегодовой рост',
-        data: values,
+        label: 'CAGR дивиденда',
+        data: display.map(x => x.cagr),
         backgroundColor: '#8b5cf6',
         borderRadius: 4,
         barPercentage: 0.6,
@@ -8608,18 +8684,22 @@ function renderDivCAGRChart() {
       maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
-        tooltip: { 
-          callbacks: { 
+        tooltip: {
+          callbacks: {
             label: c => {
-              const val = c.raw;
-              return `${val > 0 ? '+' : ''}${val.toFixed(2)}% в год`;
-            } 
-          } 
+              const item = display[c.dataIndex];
+              return [
+                `CAGR: ${item.cagr >= 0 ? '+' : ''}${item.cagr.toFixed(1)}% / год`,
+                `${item.start} → ${item.end} (${item.years} лет)`,
+                `DPS: ${item.startDps.toFixed(2)} → ${item.endDps.toFixed(2)} ₽`
+              ];
+            }
+          }
         }
       },
       scales: {
         x: { grid: { display: false }, ticks: { color: '#8892a4' } },
-        y: { 
+        y: {
           grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
           ticks: { color: '#8892a4', callback: v => (v > 0 ? '+' : '') + v + '%' }
         }
@@ -8627,48 +8707,78 @@ function renderDivCAGRChart() {
     }
   });
 }
-// 4. Полученные дивиденды (По месяцам - Синий график)
+
+// ---------- 4. Полученные по месяцам (с разбивкой в tooltip) ----------
 function renderDivMonthlySummaryChart(payouts) {
-  const ctx = document.getElementById('chart-div-monthly-summary').getContext('2d');
-  if (_divCharts.monthly) _divCharts.monthly.destroy();
-  
+  const canvas = document.getElementById('chart-div-monthly-summary');
+  if (!canvas) return;
+  if (_divCharts.monthly) { _divCharts.monthly.destroy(); _divCharts.monthly = null; }
+
   const period = document.getElementById('div-monthly-period')?.value || 'ytd';
   const currentYear = new Date().getFullYear().toString();
-  
-  let filtered = payouts;
+  let filtered = payouts || [];
   if (period === 'ytd') {
-    filtered = payouts.filter(p => p.date.startsWith(currentYear));
+    filtered = filtered.filter(p => p.date.startsWith(currentYear));
   }
 
+  // month -> total + breakdown
   const byMonth = {};
+  for (let i = 1; i <= 12; i++) {
+    const m = String(i).padStart(2, '0');
+    byMonth[m] = { total: 0, byTicker: {} };
+  }
+
   filtered.forEach(p => {
-    const m = p.date.substring(5, 7); // MM
-    byMonth[m] = (byMonth[m] || 0) + (p.amount_rub || p.amount || 0);
+    const m = p.date.substring(5, 7);
+    if (!byMonth[m]) return;
+    const amt = p.amount_rub || p.amount || 0;
+    const t = normTicker(p.ticker);
+    byMonth[m].total += amt;
+    byMonth[m].byTicker[t] = (byMonth[m].byTicker[t] || 0) + amt;
   });
 
-  const labels = MONTH_NAMES;
-  const values = Array.from({length: 12}, (_, i) => byMonth[String(i + 1).padStart(2, '0')] || 0);
+  const labels = (typeof MONTH_NAMES !== 'undefined') ? MONTH_NAMES : ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+  const values = Array.from({ length: 12 }, (_, i) => byMonth[String(i + 1).padStart(2, '0')].total);
   const total = values.reduce((s, v) => s + v, 0);
-  
-  document.getElementById('div-monthly-total').textContent = fmt(total);
 
+  const totalEl = document.getElementById('div-monthly-total');
+  if (totalEl) totalEl.textContent = fmt(total);
+
+  const ctx = canvas.getContext('2d');
   _divCharts.monthly = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: labels,
+      labels,
       datasets: [{
         data: values,
-        backgroundColor: '#3b82f6', // Ярко-синий
+        backgroundColor: '#3b82f6',
         borderRadius: 2,
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => items[0]?.label || '',
+            label: (c) => `Всего: ${fmt(c.raw)}`,
+            afterBody: (items) => {
+              const idx = items[0].dataIndex;
+              const m = String(idx + 1).padStart(2, '0');
+              const breakdown = byMonth[m].byTicker;
+              const rows = Object.entries(breakdown)
+                .sort((a, b) => b[1] - a[1])
+                .map(([t, v]) => `${t}: ${fmt(v)}`);
+              return rows.length ? ['', ...rows] : [];
+            }
+          }
+        }
+      },
       scales: {
         x: { grid: { display: false }, ticks: { color: '#8892a4', font: { size: 10 } } },
-        y: { 
+        y: {
           beginAtZero: true,
           grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
           ticks: { color: '#8892a4', callback: v => fmtShort(v) }
@@ -8678,29 +8788,38 @@ function renderDivMonthlySummaryChart(payouts) {
   });
 }
 
-// 5. Полученные дивиденды (По активам - Синий график)
+// ---------- 5. По активам ----------
 function renderDivAssetsChart(payouts) {
-  const ctx = document.getElementById('chart-div-by-assets').getContext('2d');
-  if (_divCharts.assets) _divCharts.assets.destroy();
+  const canvas = document.getElementById('chart-div-by-assets');
+  if (!canvas) return;
+  if (_divCharts.assets) { _divCharts.assets.destroy(); _divCharts.assets = null; }
 
   const byTicker = {};
-  payouts.forEach(p => {
-    const t = p.ticker || '—';
+  (payouts || []).forEach(p => {
+    const t = normTicker(p.ticker);
     byTicker[t] = (byTicker[t] || 0) + (p.amount_rub || p.amount || 0);
   });
 
-  const sorted = Object.keys(byTicker).map(t => ({ ticker: t, val: byTicker[t] }))
-    .sort((a, b) => b.val - a.val).slice(0, 7);
+  const sorted = Object.keys(byTicker)
+    .map(t => ({ ticker: t, val: byTicker[t] }))
+    .sort((a, b) => b.val - a.val)
+    .slice(0, 10);
 
-  const labels = sorted.map(x => x.ticker);
-  const values = sorted.map(x => x.val);
+  if (!sorted.length) {
+    canvas.parentElement.innerHTML = '<div class="empty">Нет данных</div>';
+    return;
+  }
+  if (!document.getElementById('chart-div-by-assets')) {
+    canvas.parentElement.innerHTML = '<canvas id="chart-div-by-assets"></canvas>';
+  }
 
+  const ctx = document.getElementById('chart-div-by-assets').getContext('2d');
   _divCharts.assets = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: labels,
+      labels: sorted.map(x => x.ticker),
       datasets: [{
-        data: values,
+        data: sorted.map(x => x.val),
         backgroundColor: '#3b82f6',
         borderRadius: 4,
         barPercentage: 0.6,
@@ -8709,10 +8828,17 @@ function renderDivAssetsChart(payouts) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: c => `${c.label}: ${fmt(c.raw)}`
+          }
+        }
+      },
       scales: {
         x: { grid: { display: false }, ticks: { color: '#8892a4' } },
-        y: { 
+        y: {
           beginAtZero: true,
           grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
           ticks: { color: '#8892a4', callback: v => fmtShort(v) }
@@ -8722,42 +8848,45 @@ function renderDivAssetsChart(payouts) {
   });
 }
 
-// 6. Рост дивидендов (Сравнение 2024/2025 - Голубой и Желтый)
+// ---------- 6. Рост дивидендов (год к году по месяцам) ----------
 function renderDivGrowthChart(payouts) {
-  const ctx = document.getElementById('chart-div-growth').getContext('2d');
-  if (_divCharts.growth) _divCharts.growth.destroy();
+  const canvas = document.getElementById('chart-div-growth');
+  if (!canvas) return;
+  if (_divCharts.growth) { _divCharts.growth.destroy(); _divCharts.growth = null; }
 
   const currentYear = new Date().getFullYear();
   const prevYear = currentYear - 1;
-  
   const dataCur = Array(12).fill(0);
   const dataPrev = Array(12).fill(0);
 
-  payouts.forEach(p => {
+  (payouts || []).forEach(p => {
     const y = parseInt(p.date.substring(0, 4));
     const m = parseInt(p.date.substring(5, 7)) - 1;
+    if (m < 0 || m > 11) return;
     const amt = p.amount_rub || p.amount || 0;
-    
     if (y === currentYear) dataCur[m] += amt;
     else if (y === prevYear) dataPrev[m] += amt;
   });
 
+  const labels = (typeof MONTH_NAMES !== 'undefined') ? MONTH_NAMES : ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+  const ctx = canvas.getContext('2d');
+
   _divCharts.growth = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: MONTH_NAMES,
+      labels,
       datasets: [
         {
-          label: prevYear.toString(),
+          label: String(prevYear),
           data: dataPrev,
-          backgroundColor: '#fbbf24', // Желтый
+          backgroundColor: '#fbbf24',
           borderRadius: 2,
           barPercentage: 0.8,
         },
         {
-          label: currentYear.toString(),
+          label: String(currentYear),
           data: dataCur,
-          backgroundColor: '#38bdf8', // Голубой
+          backgroundColor: '#38bdf8',
           borderRadius: 2,
           barPercentage: 0.8,
         }
@@ -8767,14 +8896,19 @@ function renderDivGrowthChart(payouts) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { 
+        legend: {
           position: 'bottom',
-          labels: { color: '#8892a4', boxWidth: 10, usePointStyle: true, pointStyle: 'circle' } 
+          labels: { color: '#8892a4', boxWidth: 10, usePointStyle: true, pointStyle: 'circle' }
+        },
+        tooltip: {
+          callbacks: {
+            label: c => `${c.dataset.label}: ${fmt(c.raw)}`
+          }
         }
       },
       scales: {
         x: { grid: { display: false }, ticks: { color: '#8892a4', font: { size: 10 } } },
-        y: { 
+        y: {
           beginAtZero: true,
           grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
           ticks: { color: '#8892a4', callback: v => fmtShort(v) }
@@ -8782,6 +8916,26 @@ function renderDivGrowthChart(payouts) {
       }
     }
   });
+}
+
+async function forceSyncDividends() {
+  const btn = document.getElementById('btn-sync-div');
+  const originalText = btn ? btn.innerHTML : '';
+  if (btn) { btn.innerHTML = '⏳ Загрузка...'; btn.disabled = true; }
+
+  try {
+    const res = await apiGet({ action: 'syncDividendsFromMoex' });
+    if (res.success) {
+      showToast(`Загружено ${res.count || 0} записей DPS`, 'success');
+      await renderDivCAGRChart();
+    } else {
+      showToast('Ошибка: ' + (res.error || 'неизвестно'), 'error');
+    }
+  } catch (e) {
+    showToast('Ошибка синхронизации', 'error');
+  } finally {
+    if (btn) { btn.innerHTML = originalText; btn.disabled = false; }
+  }
 }
   async function forceSyncDividends() {
   const btn = document.getElementById('btn-sync-div');
@@ -8805,109 +8959,7 @@ function renderDivGrowthChart(payouts) {
   }
 }
 
-// 3. Среднегодовой рост (Из листа dividends)
-async function renderDivCAGRChart() {
-  const ctx = document.getElementById('chart-div-cagr').getContext('2d');
-  if (_divCharts.cagr) _divCharts.cagr.destroy();
 
-  let dpsData = [];
-  try {
-    const res = await apiGet({ action: 'getDividendsDPS' });
-    dpsData = res.data || [];
-  } catch(e) {
-    console.warn('Не удалось загрузить DPS', e);
-  }
-
-  if (!dpsData.length) {
-    ctx.canvas.parentElement.innerHTML = '<div class="empty">Нажмите «Обновить с Мосбиржи» для загрузки данных</div>';
-    return;
-  }
-
-  // Группируем по тикеру
-  const byTicker = {};
-  dpsData.forEach(d => {
-    if (!byTicker[d.ticker]) byTicker[d.ticker] = {};
-    byTicker[d.ticker][d.year] = d.dps;
-  });
-
-  const currentYear = new Date().getFullYear();
-  const cagrData = [];
-
-  Object.keys(byTicker).forEach(ticker => {
-    const yearsData = byTicker[ticker];
-    const years = Object.keys(yearsData).map(Number).sort((a, b) => b - a);
-    
-    if (years.length < 2) return;
-
-    const lastYear = years[0];
-    const prevYear = years[1];
-
-    if (lastYear - prevYear !== 1) return;
-
-    const startDps = yearsData[prevYear];
-    const endDps = yearsData[lastYear];
-    
-    if (startDps > 0.01 && endDps > 0) {
-      let growth = ((endDps / startDps) - 1) * 100;
-      if (growth > 100) growth = 100; 
-      if (growth < -100) growth = -100;
-      
-      cagrData.push({ ticker, growth, startDps, endDps });
-    }
-  });
-
-  cagrData.sort((a, b) => b.growth - a.growth);
-  
-  const displayData = cagrData.slice(0, 6);
-  const labels = displayData.map(x => x.ticker);
-  const values = displayData.map(x => x.growth);
-
-  if (!labels.length) {
-    ctx.canvas.parentElement.innerHTML = '<div class="empty">Недостаточно данных для расчёта роста (нужно минимум 2 года подряд)</div>';
-    return;
-  }
-
-  _divCharts.cagr = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Рост дивиденда на акцию',
-        data: values,
-        backgroundColor: '#8b5cf6',
-        borderRadius: 4,
-        barPercentage: 0.6,
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: { 
-          callbacks: { 
-            label: c => {
-              const val = c.raw;
-              const item = displayData.find(x => x.ticker === c.label);
-              return [
-                `${val > 0 ? '+' : ''}${val.toFixed(2)}% (DPS)`,
-                `Год 1: ${item.startDps.toFixed(2)} ₽/акц`,
-                `Год 2: ${item.endDps.toFixed(2)} ₽/акц`
-              ];
-            } 
-          } 
-        }
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: '#8892a4' } },
-        y: { 
-          grid: { color: 'rgba(46,49,72,0.4)', borderDash: [4, 4] },
-          ticks: { color: '#8892a4', callback: v => (v > 0 ? '+' : '') + v + '%' }
-        }
-      }
-    }
-  });
-}
 </script>
 </body>
 </html>
